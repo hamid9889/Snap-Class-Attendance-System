@@ -1,10 +1,9 @@
 """
-SnapClass Attendance System - Supabase Utilities & Database Layer
-==================================================================
-Handles all database operations, table queries, and password hashing
-using the official Supabase Python client.
-
-Separates database access logic completely from HTTP route handling.
+SnapClass Attendance System - Supabase Client & Database Layer
+==============================================================
+Centralizes all Supabase database queries, table operations, and
+bcrypt password hashing. Keeps data layer completely decoupled from
+Flask route controllers and machine learning pipelines.
 """
 from typing import List, Dict, Any, Optional
 import bcrypt

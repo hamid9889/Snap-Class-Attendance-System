@@ -17,8 +17,8 @@ from typing import Dict, List, Tuple, Optional, Any
 import numpy as np
 from sklearn.svm import SVC
 
-# Database import from Supabase utils
-from backend.supabase_utils import get_all_students
+# Database layer import from backend.db (Supabase)
+from backend.db import get_all_students
 
 logger = logging.getLogger(__name__)
 

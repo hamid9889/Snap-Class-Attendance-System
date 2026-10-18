@@ -15,7 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Application Stylesheet -->
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="css/style.css" />
 
   <!-- Chart.js for Interactive Attendance Visualizations -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -35,13 +35,18 @@
         </div>
       </div>
 
-      <!-- Authenticated User Profile Badge -->
-      <div id="headerUserBadge" class="user-badge-container" style="display: none;">
-        <div class="user-badge">
-          <span id="headerUserName">Hamid</span>
-          <span id="headerUserRole" class="role-tag">Teacher</span>
+      <div class="header-actions" style="display: flex; align-items: center; gap: 8px;">
+        <button class="btn btn-tertiary btn-sm" onclick="openApiConfigModal()" title="Configure Backend API Server">
+          ⚙️ API Server
+        </button>
+        <!-- Authenticated User Profile Badge -->
+        <div id="headerUserBadge" class="user-badge-container" style="display: none;">
+          <div class="user-badge">
+            <span id="headerUserName">Hamid</span>
+            <span id="headerUserRole" class="role-tag">Teacher</span>
+          </div>
+          <button class="btn btn-tertiary btn-sm" onclick="handleLogout()">Logout</button>
         </div>
-        <button class="btn btn-tertiary btn-sm" onclick="handleLogout()">Logout</button>
       </div>
     </header>
 
@@ -590,14 +595,39 @@
         <button type="button" class="btn btn-primary" onclick="closeModal('modalShareSubject')">Close</button>
       </div>
     </div>
+  <!-- Modal: Backend API Server Settings -->
+  <div id="modalApiConfig" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Backend API Server Configuration</h3>
+        <button class="modal-close-btn" onclick="closeModal('modalApiConfig')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
+          When deploying frontend on <b>Vercel</b> and backend on <b>Render/Railway</b>, enter your backend REST API base URL below. Leave blank for same-origin local development.
+        </p>
+        <div class="form-group">
+          <label for="inputApiServerUrl">Backend API Base URL</label>
+          <input type="url" id="inputApiServerUrl" class="form-control" placeholder="e.g. https://snapclass-backend.onrender.com" />
+          <small style="color: var(--text-light); font-size: 0.8rem; display: block; margin-top: 4px;">
+            Current active endpoint: <code id="currentActiveApiEndpoint">Same-origin (/api/...)</code>
+          </small>
+        </div>
+        <div id="apiTestStatus" style="font-size: 0.85rem; padding: 10px; border-radius: 8px; display: none; margin-top: 8px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-tertiary" onclick="testApiConnection()">⚡ Test Connection</button>
+        <button type="button" class="btn btn-primary" onclick="saveApiServerConfig()">Save Settings</button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="charts.js"></script>
-  <script src="app.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
 
 </body>
 </html>

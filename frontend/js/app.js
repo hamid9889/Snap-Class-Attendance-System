@@ -20,6 +20,24 @@ const state = {
 };
 
 // ==============================================================================
+// BACKEND API BASE CONFIGURATION
+// In local development or reverse proxy setups, relative paths (/api/...) are used.
+// In separated cloud deployments (e.g. Frontend on Vercel, Backend on Render/Railway),
+// you can specify your backend URL via window.SNAPCLASS_API_URL or localStorage.
+// ==============================================================================
+function getApiUrl(endpoint) {
+  const base = (
+    window.SNAPCLASS_API_URL ||
+    window.API_BASE_URL ||
+    localStorage.getItem("snapclass_api_url") ||
+    ""
+  ).replace(/\/+$/, "");
+
+  const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  return base ? `${base}${cleanEndpoint}` : cleanEndpoint;
+}
+
+// ==============================================================================
 // INITIALIZATION & ROUTING
 // ==============================================================================
 document.addEventListener("DOMContentLoaded", () => {
@@ -66,7 +84,7 @@ async function handleUrlJoinCode(joinCode) {
 
   // Fetch subject info and prompt auto-enroll dialog
   try {
-    const res = await fetch(`/api/subject/info/${encodeURIComponent(joinCode)}`);
+    const res = await fetch(getApiUrl(`/api/subject/info/${encodeURIComponent(joinCode)}`));
     const data = await res.json();
     if (data.success) {
       document.getElementById("quickEnrollSubjectName").innerText = data.subject.name;
@@ -242,7 +260,7 @@ async function handleStudentFaceLogin() {
   btn.innerHTML = `<span class="spinner-border"></span> Scanning Face...`;
 
   try {
-    const res = await fetch("/api/student/login-face", {
+    const res = await fetch(getApiUrl("/api/student/login-face"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image: snapshot })
@@ -305,7 +323,7 @@ async function handleStudentRegister() {
   }
 
   try {
-    const res = await fetch("/api/student/register", {
+    const res = await fetch(getApiUrl("/api/student/register"), {
       method: "POST",
       body: formData
     });
@@ -341,7 +359,7 @@ async function loadStudentDashboard() {
   document.getElementById("studentWelcomeName").innerText = state.currentUser.data.name;
 
   try {
-    const res = await fetch(`/api/student/${studentId}/subjects`);
+    const res = await fetch(getApiUrl(`/api/student/${studentId}/subjects`));
     const data = await res.json();
 
     if (data.success) {
@@ -426,7 +444,7 @@ async function handleEnrollSubject() {
   }
 
   try {
-    const res = await fetch("/api/student/enroll", {
+    const res = await fetch(getApiUrl("/api/student/enroll"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -450,7 +468,7 @@ async function handleEnrollSubject() {
 
 async function confirmQuickEnroll(subjectCode) {
   try {
-    const res = await fetch("/api/student/enroll", {
+    const res = await fetch(getApiUrl("/api/student/enroll"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -478,7 +496,7 @@ async function handleUnenrollStudent(subjectId, subjectName) {
   if (!confirm(`Are you sure you want to unenroll from "${subjectName}"?`)) return;
 
   try {
-    const res = await fetch("/api/student/unenroll", {
+    const res = await fetch(getApiUrl("/api/student/unenroll"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -534,7 +552,7 @@ async function handleTeacherLogin(e) {
   btn.disabled = true;
 
   try {
-    const res = await fetch("/api/teacher/login", {
+    const res = await fetch(getApiUrl("/api/teacher/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password })
@@ -577,7 +595,7 @@ async function handleTeacherRegister(e) {
   btn.disabled = true;
 
   try {
-    const res = await fetch("/api/teacher/register", {
+    const res = await fetch(getApiUrl("/api/teacher/register"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -629,7 +647,7 @@ async function loadTeacherSubjectsForAttendance() {
   const select = document.getElementById("selectAttendanceSubject");
 
   try {
-    const res = await fetch(`/api/teacher/${teacherId}/subjects`);
+    const res = await fetch(getApiUrl(`/api/teacher/${teacherId}/subjects`));
     const data = await res.json();
 
     if (data.success && data.subjects.length > 0) {
@@ -761,7 +779,7 @@ async function handleRunFaceAnalysis() {
   btn.innerHTML = `<span class="spinner-border"></span> Deep scanning photos...`;
 
   try {
-    const res = await fetch("/api/attendance/face-scan", {
+    const res = await fetch(getApiUrl("/api/attendance/face-scan"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -816,7 +834,7 @@ async function handleRunVoiceAnalysis() {
   formData.append("audio", state.recordedAudioBlob, "classroom_audio.wav");
 
   try {
-    const res = await fetch("/api/attendance/voice-scan", {
+    const res = await fetch(getApiUrl("/api/attendance/voice-scan"), {
       method: "POST",
       body: formData
     });
@@ -863,7 +881,7 @@ async function handleConfirmAttendance() {
   btn.disabled = true;
 
   try {
-    const res = await fetch("/api/attendance/confirm", {
+    const res = await fetch(getApiUrl("/api/attendance/confirm"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ logs: state.pendingAttendance.logs })
@@ -893,7 +911,7 @@ async function loadTeacherSubjectsList() {
   const container = document.getElementById("teacherSubjectsGrid");
 
   try {
-    const res = await fetch(`/api/teacher/${teacherId}/subjects`);
+    const res = await fetch(getApiUrl(`/api/teacher/${teacherId}/subjects`));
     const data = await res.json();
 
     if (data.success) {
@@ -945,7 +963,7 @@ async function handleCreateSubject() {
   }
 
   try {
-    const res = await fetch("/api/teacher/subjects", {
+    const res = await fetch(getApiUrl("/api/teacher/subjects"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -979,7 +997,7 @@ function openShareSubjectModal(name, code) {
   document.getElementById("shareSubTitle").innerText = name;
   document.getElementById("shareSubLink").innerText = joinUrl;
   document.getElementById("shareSubCode").innerText = code;
-  document.getElementById("shareQrImage").src = `/api/subject/${encodeURIComponent(code)}/qr`;
+  document.getElementById("shareQrImage").src = getApiUrl(`/api/subject/${encodeURIComponent(code)}/qr`);
 
   openModal("modalShareSubject");
 }
@@ -1005,7 +1023,7 @@ async function loadTeacherRecordsAndAnalytics() {
 
   // 1. Load Summary Sessions
   try {
-    const res = await fetch(`/api/teacher/${teacherId}/attendance-records`);
+    const res = await fetch(getApiUrl(`/api/teacher/${teacherId}/attendance-records`));
     const data = await res.json();
     if (data.success) {
       const tbody = document.getElementById("tableTeacherRecordsBody");
@@ -1032,7 +1050,7 @@ async function loadTeacherRecordsAndAnalytics() {
 
   // 2. Load Chart.js Analytics
   try {
-    const res = await fetch(`/api/teacher/${teacherId}/analytics`);
+    const res = await fetch(getApiUrl(`/api/teacher/${teacherId}/analytics`));
     const data = await res.json();
     if (data.success) {
       // Metric cards
@@ -1142,4 +1160,72 @@ function setupEventListeners() {
       }
     });
   }
+}
+
+// ==============================================================================
+// BACKEND API SERVER CONFIGURATION MODAL HANDLERS
+// ==============================================================================
+function openApiConfigModal() {
+  const currentUrl = localStorage.getItem("snapclass_api_url") || "";
+  const inputEl = document.getElementById("inputApiServerUrl");
+  const displayEl = document.getElementById("currentActiveApiEndpoint");
+  const statusEl = document.getElementById("apiTestStatus");
+
+  if (inputEl) inputEl.value = currentUrl;
+  if (displayEl) {
+    displayEl.innerText = currentUrl ? currentUrl : "Same-origin (/api/...)";
+  }
+  if (statusEl) {
+    statusEl.style.display = "none";
+    statusEl.innerHTML = "";
+  }
+
+  openModal("modalApiConfig");
+}
+
+async function testApiConnection() {
+  const inputEl = document.getElementById("inputApiServerUrl");
+  const statusEl = document.getElementById("apiTestStatus");
+  if (!statusEl) return;
+
+  const targetUrl = (inputEl ? inputEl.value.trim() : "").replace(/\/+$/, "");
+  const pingEndpoint = targetUrl ? `${targetUrl}/api/health` : "/api/health";
+
+  statusEl.style.display = "block";
+  statusEl.style.background = "#EFF6FF";
+  statusEl.style.color = "#1D4ED8";
+  statusEl.innerHTML = `<span class="spinner-border"></span> Connecting to ${pingEndpoint}...`;
+
+  try {
+    const res = await fetch(pingEndpoint);
+    const data = await res.json();
+    if (data.status === "healthy") {
+      statusEl.style.background = "rgba(16, 185, 129, 0.15)";
+      statusEl.style.color = "#065F46";
+      statusEl.innerHTML = `✅ <b>Connection successful!</b> Service: ${data.service} (${data.database === "connected" ? "Supabase Connected" : "Supabase Pending"})`;
+    } else {
+      statusEl.style.background = "rgba(245, 158, 11, 0.15)";
+      statusEl.style.color = "#92400E";
+      statusEl.innerHTML = `⚠️ Server reachable, but returned: ${JSON.stringify(data)}`;
+    }
+  } catch (err) {
+    statusEl.style.background = "rgba(239, 68, 68, 0.15)";
+    statusEl.style.color = "#991B1B";
+    statusEl.innerHTML = `❌ <b>Connection failed:</b> Unable to reach ${pingEndpoint}. Please check URL and CORS settings.`;
+  }
+}
+
+function saveApiServerConfig() {
+  const inputEl = document.getElementById("inputApiServerUrl");
+  const newUrl = (inputEl ? inputEl.value.trim() : "").replace(/\/+$/, "");
+
+  if (newUrl) {
+    localStorage.setItem("snapclass_api_url", newUrl);
+    showToast(`API URL updated to: ${newUrl}`, "success");
+  } else {
+    localStorage.removeItem("snapclass_api_url");
+    showToast("Reverted to same-origin relative API routing.", "info");
+  }
+
+  closeModal("modalApiConfig");
 }

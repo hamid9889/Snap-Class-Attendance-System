@@ -5,11 +5,11 @@ Backend Web Application & REST API (Flask).
 Exposes endpoints for teacher authentication, student registration/FaceID,
 classroom face and voice recognition attendance scanning, and analytics.
 
-Separated Architecture:
-- backend/main.py: Flask application and route orchestration.
-- backend/face_recognition.py: Facial detection, embeddings, and SVM matching.
-- backend/voice_recognition.py: Voice segmentation, Resemblyzer embeddings, and speaker matching.
-- backend/supabase_utils.py: Supabase client, queries, and password hashing.
+Modular Architecture:
+- backend/app.py: Flask application and route orchestration.
+- backend/db.py: Supabase client, queries, and password hashing.
+- backend/pipelines/face_pipeline.py: Facial detection, embeddings, and SVM matching.
+- backend/pipelines/voice_pipeline.py: Voice segmentation, MFCC embeddings, and speaker matching.
 - config/settings.py: Environment variables and application configuration.
 """
 import os
@@ -31,8 +31,8 @@ from config.settings import (
     supabase
 )
 
-# Database access layer (Supabase)
-from backend.supabase_utils import (
+# Database access layer (Supabase client & queries)
+from backend.db import (
     check_teacher_exists,
     create_teacher,
     teacher_login,
@@ -52,12 +52,12 @@ from backend.supabase_utils import (
 )
 
 # AI Recognition Pipelines
-from backend.face_recognition import (
+from backend.pipelines.face_pipeline import (
     predict_attendance,
     get_face_embeddings,
     train_classifier
 )
-from backend.voice_recognition import (
+from backend.pipelines.voice_pipeline import (
     get_voice_embedding,
     process_bulk_audio
 )
@@ -125,34 +125,45 @@ def index():
     return send_from_directory(str(FRONTEND_DIR), "index.html")
 
 
-@app.route("/style.css")
-def serve_root_style():
-    """Serves the main stylesheet directly from frontend/."""
-    return send_from_directory(str(FRONTEND_DIR), "style.css", mimetype="text/css")
-
-
-@app.route("/app.js")
-def serve_root_app_js():
-    """Serves the main frontend controller script from frontend/."""
-    return send_from_directory(str(FRONTEND_DIR), "app.js", mimetype="application/javascript")
-
-
-@app.route("/charts.js")
-def serve_root_charts_js():
-    """Serves the frontend charts logic script from frontend/."""
-    return send_from_directory(str(FRONTEND_DIR), "charts.js", mimetype="application/javascript")
-
-
 @app.route("/css/<path:filename>")
 def serve_css(filename):
-    """Fallback route for any legacy css requests."""
-    return send_from_directory(str(FRONTEND_DIR), filename, mimetype="text/css")
+    """Serves stylesheets from frontend/css/."""
+    css_dir = FRONTEND_DIR / "css"
+    return send_from_directory(str(css_dir), filename, mimetype="text/css")
 
 
 @app.route("/js/<path:filename>")
 def serve_js(filename):
-    """Fallback route for any legacy js requests."""
-    return send_from_directory(str(FRONTEND_DIR), filename, mimetype="application/javascript")
+    """Serves scripts from frontend/js/."""
+    js_dir = FRONTEND_DIR / "js"
+    return send_from_directory(str(js_dir), filename, mimetype="application/javascript")
+
+
+@app.route("/style.css")
+def serve_legacy_style():
+    """Legacy backward-compatibility route for /style.css."""
+    css_dir = FRONTEND_DIR / "css"
+    if (css_dir / "style.css").is_file():
+        return send_from_directory(str(css_dir), "style.css", mimetype="text/css")
+    return send_from_directory(str(FRONTEND_DIR), "style.css", mimetype="text/css")
+
+
+@app.route("/app.js")
+def serve_legacy_app_js():
+    """Legacy backward-compatibility route for /app.js."""
+    js_dir = FRONTEND_DIR / "js"
+    if (js_dir / "app.js").is_file():
+        return send_from_directory(str(js_dir), "app.js", mimetype="application/javascript")
+    return send_from_directory(str(FRONTEND_DIR), "app.js", mimetype="application/javascript")
+
+
+@app.route("/charts.js")
+def serve_legacy_charts_js():
+    """Legacy backward-compatibility route for /charts.js."""
+    js_dir = FRONTEND_DIR / "js"
+    if (js_dir / "charts.js").is_file():
+        return send_from_directory(str(js_dir), "charts.js", mimetype="application/javascript")
+    return send_from_directory(str(FRONTEND_DIR), "charts.js", mimetype="application/javascript")
 
 
 @app.route("/img/<path:filename>")

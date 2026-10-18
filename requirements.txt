@@ -1,3 +1,7 @@
+# ==============================================================================
+# SnapClass - Optimized Production Dependencies
+# ==============================================================================
+
 # Web Framework & Production WSGI Server
 Flask>=3.0.0
 gunicorn>=21.2.0
@@ -14,6 +18,7 @@ segno>=1.6.0
 opencv-python-headless>=4.8.0
 
 # Face Recognition Pipeline
+face_recognition>=1.3.0
 scikit-learn>=1.2.0
 dlib-bin; sys_platform == 'win32'
 dlib; sys_platform != 'win32'
@@ -25,3 +30,6 @@ librosa>=0.10.0
 soundfile>=0.12.0
 SpeechRecognition>=3.10.0
 pydub>=0.25.1
+
+# Automated Testing
+pytest>=7.4.0

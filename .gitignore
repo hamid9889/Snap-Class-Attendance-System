@@ -1,3 +1,7 @@
+# ==============================================================================
+# SnapClass - Git Ignore
+# ==============================================================================
+
 # Python Virtual Environments
 .venv/
 venv/
@@ -12,11 +16,18 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Build and Distribution Artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+
 # Local Environment Variables & Secrets
 .env
+config/.env
 .streamlit/secrets.toml
 
-# Local Databases
+# Local Databases (All data stored in Supabase)
 *.db
 *.sqlite
 *.sqlite3
@@ -35,7 +46,7 @@ node_modules/
 *.avi
 *.wav
 
-# OS Metadata & IDE
+# OS Metadata & IDE Configurations
 .DS_Store
 Thumbs.db
 .vscode/
