@@ -42,8 +42,10 @@ All essential AI recognition pipelines, biometric feature representation, and Su
 Snap-Class-Attendance-System/
 ├── frontend/                     # Modern Frontend Single-Page Application (Vercel)
 │   ├── index.html                # Semantic HTML5 UI with Student & Teacher portals
+│   ├── background.png            # Viewport-covering background asset
 │   ├── css/
-│   │   └── style.css             # Glassmorphism, animations, responsive grid/flexbox
+│   │   ├── style.css             # Glassmorphism, animations, responsive grid/flexbox
+│   │   └── background.png        # Stylesheet relative full-screen background
 │   └── js/
 │       ├── app.js                # State management, webcam/mic capture, REST API calls
 │       └── charts.js             # Interactive Chart.js analytics visualizations

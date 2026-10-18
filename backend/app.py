@@ -127,9 +127,11 @@ def index():
 
 @app.route("/css/<path:filename>")
 def serve_css(filename):
-    """Serves stylesheets from frontend/css/."""
+    """Serves stylesheets and assets from frontend/css/."""
     css_dir = FRONTEND_DIR / "css"
-    return send_from_directory(str(css_dir), filename, mimetype="text/css")
+    if filename.endswith(".css"):
+        return send_from_directory(str(css_dir), filename, mimetype="text/css")
+    return send_from_directory(str(css_dir), filename)
 
 
 @app.route("/js/<path:filename>")

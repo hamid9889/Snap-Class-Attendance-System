@@ -74,30 +74,16 @@
 }
 
 body {
-  font-family: var(--font-body);
-  background-color: var(--bg-base);
-  /* Realistic chalkboard gradient blending with subtle white scratches and chalk dust */
-  background-image:
-    radial-gradient(ellipse at 50% 25%, rgba(46, 49, 56, 0.7) 0%, rgba(26, 26, 26, 0.95) 75%, #121212 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280' viewBox='0 0 280 280'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 1  0 1 0 0 1  0 0 1 0 1  0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='280' height='280' filter='url(%23noise)' opacity='0.8'/%3E%3Cg stroke='rgba(255,255,255,0.045)' stroke-width='0.75' stroke-linecap='round' fill='none'%3E%3Cpath d='M12 22 L52 30 M80 12 L128 8 M160 36 L202 44 M235 16 L272 30'/%3E%3Cpath d='M25 90 L75 98 M135 76 L180 84 M210 115 L268 108 M10 155 L48 162'/%3E%3Cpath d='M100 140 L150 135 M175 185 L232 178 M25 228 L70 236 M115 212 L165 220'/%3E%3Cpath d='M195 248 L255 242 M48 272 L95 280 M155 264 L205 272 M232 284 L276 276'/%3E%3C/g%3E%3Cg stroke='rgba(255,255,255,0.025)' stroke-width='0.5' stroke-linecap='round' fill='none'%3E%3Cpath d='M20 55 L60 38 M90 105 L130 120 M165 155 L205 172 M55 195 L98 180 M140 240 L180 255'/%3E%3Cpath d='M225 70 L265 85 M268 165 L235 190 M15 115 L38 95 M85 265 L60 285'/%3E%3C/g%3E%3C/svg%3E");
-  background-attachment: fixed;
-  color: var(--text-primary);
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+  background: url('background.png') center/cover no-repeat fixed;
   min-height: 100vh;
+  color: var(--text-primary);
   display: flex;
   flex-direction: column;
   overflow-x: hidden;
   position: relative;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Subtle board border vignette */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.85);
-  pointer-events: none;
-  z-index: 0;
 }
 
 /* Application Wrapper */

@@ -48,6 +48,11 @@ class TestStaticRoutes:
         assert response.status_code == 200
         assert b"renderAnalyticsCharts" in response.data
 
+    def test_background_image_route(self, client):
+        response = client.get("/css/background.png")
+        assert response.status_code == 200
+        assert "image/png" in response.content_type
+
 
 class TestTeacherAuthValidation:
     """Tests validation and error handling on teacher routes."""
