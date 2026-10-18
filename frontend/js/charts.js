@@ -1,7 +1,7 @@
 /**
  * ==============================================================================
  * SNAPCLASS CHARTS & VISUALIZATIONS (Chart.js Integration)
- * Renders modern, interactive analytics for teacher attendance monitoring.
+ * Chalkboard Theme: White chalk labels, subtle gridlines, calm teal & blue accents
  * ==============================================================================
  */
 
@@ -42,10 +42,12 @@ function renderAnalyticsCharts(analyticsData) {
 
   destroyExistingCharts();
 
-  // Common typography & color options for Chart.js
-  const defaultFont = { family: "'Outfit', 'Inter', sans-serif", size: 12 };
+  // Chalkboard typography & text colors
+  const defaultFont = { family: "'Poppins', 'Inter', 'Segoe UI', sans-serif", size: 12 };
+  const chalkTextColor = "#cfcfcf";
+  const chalkGridColor = "rgba(255, 255, 255, 0.08)";
 
-  // 1. Subject Attendance Percentage (Bar Chart)
+  // 1. Subject Attendance Percentage (Bar Chart) - Calm Teal (#3ddc97)
   const ctxBar = document.getElementById("chartSubjectAttendance");
   if (ctxBar && analyticsData.subject_chart) {
     activeCharts.subjectBar = new Chart(ctxBar, {
@@ -55,8 +57,8 @@ function renderAnalyticsCharts(analyticsData) {
         datasets: [{
           label: "Attendance Rate (%)",
           data: analyticsData.subject_chart.values.length > 0 ? analyticsData.subject_chart.values : [0],
-          backgroundColor: "rgba(88, 101, 242, 0.8)",
-          borderColor: "#5865F2",
+          backgroundColor: "rgba(61, 220, 151, 0.75)",
+          borderColor: "#3ddc97",
           borderWidth: 2,
           borderRadius: 8,
           maxBarThickness: 45
@@ -68,6 +70,11 @@ function renderAnalyticsCharts(analyticsData) {
         plugins: {
           legend: { display: false },
           tooltip: {
+            backgroundColor: "#202020",
+            titleColor: "#f5f5f5",
+            bodyColor: "#cfcfcf",
+            borderColor: "#3a3a3a",
+            borderWidth: 1,
             callbacks: {
               label: (ctx) => ` Attendance: ${ctx.raw}%`
             }
@@ -78,13 +85,14 @@ function renderAnalyticsCharts(analyticsData) {
             beginAtZero: true,
             max: 100,
             ticks: {
+              color: chalkTextColor,
               callback: (v) => `${v}%`,
               font: defaultFont
             },
-            grid: { color: "rgba(226, 232, 240, 0.6)" }
+            grid: { color: chalkGridColor }
           },
           x: {
-            ticks: { font: defaultFont },
+            ticks: { color: chalkTextColor, font: defaultFont },
             grid: { display: false }
           }
         }
@@ -92,7 +100,7 @@ function renderAnalyticsCharts(analyticsData) {
     });
   }
 
-  // 2. Attendance Timeline Trend (Line Chart)
+  // 2. Attendance Timeline Trend (Line Chart) - Muted Blue (#4a90e2)
   const ctxLine = document.getElementById("chartAttendanceTrend");
   if (ctxLine && analyticsData.trend_chart) {
     activeCharts.trendLine = new Chart(ctxLine, {
@@ -102,12 +110,13 @@ function renderAnalyticsCharts(analyticsData) {
         datasets: [{
           label: "Daily Average (%)",
           data: analyticsData.trend_chart.values.length > 0 ? analyticsData.trend_chart.values : [0],
-          borderColor: "#EB459E",
-          backgroundColor: "rgba(235, 69, 158, 0.15)",
+          borderColor: "#4a90e2",
+          backgroundColor: "rgba(74, 144, 226, 0.15)",
           borderWidth: 3,
           fill: true,
           tension: 0.35,
-          pointBackgroundColor: "#EB459E",
+          pointBackgroundColor: "#4a90e2",
+          pointBorderColor: "#f5f5f5",
           pointRadius: 5,
           pointHoverRadius: 7
         }]
@@ -118,6 +127,11 @@ function renderAnalyticsCharts(analyticsData) {
         plugins: {
           legend: { display: false },
           tooltip: {
+            backgroundColor: "#202020",
+            titleColor: "#f5f5f5",
+            bodyColor: "#cfcfcf",
+            borderColor: "#3a3a3a",
+            borderWidth: 1,
             callbacks: {
               label: (ctx) => ` Average: ${ctx.raw}%`
             }
@@ -128,13 +142,14 @@ function renderAnalyticsCharts(analyticsData) {
             beginAtZero: true,
             max: 100,
             ticks: {
+              color: chalkTextColor,
               callback: (v) => `${v}%`,
               font: defaultFont
             },
-            grid: { color: "rgba(226, 232, 240, 0.6)" }
+            grid: { color: chalkGridColor }
           },
           x: {
-            ticks: { font: defaultFont },
+            ticks: { color: chalkTextColor, font: defaultFont },
             grid: { display: false }
           }
         }
@@ -155,7 +170,7 @@ function renderAnalyticsCharts(analyticsData) {
         labels: ["Present", "Absent"],
         datasets: [{
           data: hasData ? [totalP, totalA] : [1, 0],
-          backgroundColor: hasData ? ["#10B981", "#EF4444"] : ["#E2E8F0", "#E2E8F0"],
+          backgroundColor: hasData ? ["#3ddc97", "#e05666"] : ["#353535", "#353535"],
           borderWidth: 0,
           hoverOffset: 6
         }]
@@ -166,10 +181,15 @@ function renderAnalyticsCharts(analyticsData) {
         plugins: {
           legend: {
             position: "bottom",
-            labels: { font: defaultFont, boxWidth: 14 }
+            labels: { color: chalkTextColor, font: defaultFont, boxWidth: 14 }
           },
           tooltip: {
             enabled: hasData,
+            backgroundColor: "#202020",
+            titleColor: "#f5f5f5",
+            bodyColor: "#cfcfcf",
+            borderColor: "#3a3a3a",
+            borderWidth: 1,
             callbacks: {
               label: (ctx) => ` ${ctx.label}: ${ctx.raw} record(s)`
             }
