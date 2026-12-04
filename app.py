@@ -11,11 +11,17 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from backend.app import app
-from config.settings import FLASK_HOST, FLASK_PORT, FLASK_DEBUG
+from config.settings import FLASK_PORT, FLASK_DEBUG
 
 if __name__ == "__main__":
     print("=" * 60)
     print("  SNAPCLASS ATTENDANCE SYSTEM - MODERN WEB APPLICATION")
-    print(f"  Access UI at: http://{FLASK_HOST}:{FLASK_PORT}")
+    print(f"  Access UI at: http://localhost:{FLASK_PORT}")
     print("=" * 60)
-    app.run(host=FLASK_HOST, port=FLASK_PORT, debug=FLASK_DEBUG)
+
+    app.run(
+        host="127.0.0.1",
+        port=FLASK_PORT,
+        debug=FLASK_DEBUG
+    )
+

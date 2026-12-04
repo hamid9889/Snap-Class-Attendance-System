@@ -29,6 +29,7 @@ The 120-dimensional L2-normalized embedding vector is stored as a JSON float arr
 in the 'students.voice_embedding' column.
 """
 import io
+import json
 import logging
 from typing import Dict, Optional, Tuple, List, Sequence
 import numpy as np
@@ -250,6 +251,11 @@ def identify_speaker(
     new_emb_len = len(new_embedding)
 
     for sid, stored_embedding in candidates_dict.items():
+        if isinstance(stored_embedding, str):
+            try:
+                stored_embedding = json.loads(stored_embedding)
+            except Exception:
+                continue
         if not stored_embedding:
             continue
         

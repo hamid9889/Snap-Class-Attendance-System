@@ -15,21 +15,20 @@ const state = {
   mediaRecorder: null,
   audioChunks: [],
   recordedAudioBlob: null,
+  lastFaceSnapshot: null,
   recordingInterval: null,
-  recordingSeconds: 0
+  recordingSeconds: 0,
+  _stopRecordingPromise: null
 };
 
 // ==============================================================================
 // BACKEND API BASE CONFIGURATION
-// In local development or reverse proxy setups, relative paths (/api/...) are used.
-// In separated cloud deployments (e.g. Frontend on Vercel, Backend on Render/Railway),
-// you can specify your backend URL via window.SNAPCLASS_API_URL or localStorage.
+// In local development (http://localhost:5000), relative paths (/api/...) are used.
 // ==============================================================================
 function getApiUrl(endpoint) {
   const base = (
     window.SNAPCLASS_API_URL ||
     window.API_BASE_URL ||
-    localStorage.getItem("snapclass_api_url") ||
     ""
   ).replace(/\/+$/, "");
 
@@ -81,6 +80,8 @@ async function handleUrlJoinCode(joinCode) {
     showView("student_login");
     return;
   }
+
+  showView("student_dashboard");
 
   // Fetch subject info and prompt auto-enroll dialog
   try {
@@ -137,8 +138,14 @@ function showView(viewName) {
       document.getElementById("viewHome").style.display = "block";
       break;
     case "student_login":
+      state.lastFaceSnapshot = null;
+      state.recordedAudioBlob = null;
       document.getElementById("viewStudentLogin").style.display = "block";
       document.getElementById("studentRegisterContainer").style.display = "none";
+      const regNameEl = document.getElementById("studentRegName");
+      if (regNameEl) regNameEl.value = "";
+      const stTimerEl = document.getElementById("studentVoiceTimer");
+      if (stTimerEl) stTimerEl.innerText = "00:00";
       startCamera("studentCameraVideo");
       break;
     case "student_dashboard":
@@ -201,15 +208,76 @@ function captureSnapshot(videoElementId) {
 }
 
 // ==============================================================================
-// MICROPHONE & AUDIO RECORDING
+// MICROPHONE & AUDIO RECORDING (with genuine 16-bit PCM WAV conversion)
 // ==============================================================================
+function _encodeWav16Bit(audioBuffer) {
+  const numChannels = 1;
+  const sampleRate = audioBuffer.sampleRate;
+  const length = audioBuffer.length;
+  const mono = new Float32Array(length);
+
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+    const channelData = audioBuffer.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      mono[i] += channelData[i] / audioBuffer.numberOfChannels;
+    }
+  }
+
+  const buffer = new ArrayBuffer(44 + length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + length * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * numChannels * 2, true);
+  view.setUint16(32, numChannels * 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, length * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < length; i++) {
+    const s = Math.max(-1, Math.min(1, mono[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    offset += 2;
+  }
+
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function _convertAudioBlobToWav(rawBlob) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return rawBlob;
+  const ctx = new AudioCtx();
+  try {
+    const arrayBuf = await rawBlob.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuf);
+    return _encodeWav16Bit(decoded);
+  } catch (err) {
+    console.warn("WAV conversion fallback to raw recorded blob:", err);
+    return rawBlob;
+  } finally {
+    ctx.close().catch(() => {});
+  }
+}
+
 async function startAudioRecording(indicatorBtnId, timerElementId) {
   state.audioChunks = [];
   state.recordedAudioBlob = null;
   state.recordingSeconds = 0;
+  state._stopRecordingPromise = null;
 
   const btn = document.getElementById(indicatorBtnId);
   const timer = document.getElementById(timerElementId);
+  if (timer) timer.innerText = "00:00";
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -219,12 +287,18 @@ async function startAudioRecording(indicatorBtnId, timerElementId) {
       if (e.data.size > 0) state.audioChunks.push(e.data);
     };
 
-    state.mediaRecorder.onstop = () => {
-      state.recordedAudioBlob = new Blob(state.audioChunks, { type: "audio/wav" });
-      stream.getTracks().forEach(t => t.stop());
-      clearInterval(state.recordingInterval);
-      if (btn) btn.classList.remove("recording");
-    };
+    state._stopRecordingPromise = new Promise((resolve) => {
+      state.mediaRecorder.onstop = async () => {
+        clearInterval(state.recordingInterval);
+        stream.getTracks().forEach(t => t.stop());
+        if (btn) btn.classList.remove("recording");
+
+        const mimeType = (state.mediaRecorder && state.mediaRecorder.mimeType) || "audio/webm";
+        const rawBlob = new Blob(state.audioChunks, { type: mimeType });
+        state.recordedAudioBlob = await _convertAudioBlobToWav(rawBlob);
+        resolve(state.recordedAudioBlob);
+      };
+    });
 
     state.mediaRecorder.start();
     if (btn) btn.classList.add("recording");
@@ -242,10 +316,14 @@ async function startAudioRecording(indicatorBtnId, timerElementId) {
   }
 }
 
-function stopAudioRecording() {
+async function stopAudioRecording() {
   if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
     state.mediaRecorder.stop();
+    if (state._stopRecordingPromise) {
+      return await state._stopRecordingPromise;
+    }
   }
+  return state.recordedAudioBlob;
 }
 
 // ==============================================================================
@@ -310,6 +388,10 @@ async function handleStudentRegister() {
     return;
   }
 
+  if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
+    await stopAudioRecording();
+  }
+
   const btn = document.getElementById("btnStudentCreateAccount");
   btn.disabled = true;
   btn.innerHTML = `Creating Profile...`;
@@ -330,6 +412,8 @@ async function handleStudentRegister() {
     const data = await res.json();
 
     if (data.success) {
+      state.lastFaceSnapshot = null;
+      state.recordedAudioBlob = null;
       state.currentUser = { role: "student", data: data.student };
       localStorage.setItem("snapclass_user", JSON.stringify(state.currentUser));
       showToast(data.message, "success");
@@ -404,7 +488,7 @@ function renderStudentSubjects(subjects) {
 
   if (!subjects || subjects.length === 0) {
     container.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: #F8FAFC; border-radius: 16px; border: 1.5px dashed var(--border-subtle);">
+      <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: var(--bg-elevated); border-radius: 16px; border: 1.5px dashed var(--border-subtle);">
         <h3 style="color: var(--text-main); margin-bottom: 8px;">No Enrolled Subjects Yet</h3>
         <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Join a subject using a code from your teacher.</p>
         <button class="btn btn-primary" onclick="openModal('modalEnrollSubject')">➕ Enroll in Subject</button>
@@ -428,7 +512,7 @@ function renderStudentSubjects(subjects) {
         </div>
       </div>
       <div>
-        <button class="btn btn-outline-danger btn-sm btn-block" onclick="handleUnenrollStudent(${sub.subject_id}, '${escapeHtml(sub.name)}')">
+        <button class="btn btn-outline-danger btn-sm btn-block" data-subject-id="${sub.subject_id}" data-subject-name="${escapeHtml(sub.name)}" onclick="handleUnenrollStudent(Number(this.dataset.subjectId), this.dataset.subjectName)">
           🗑️ Unenroll
         </button>
       </div>
@@ -677,7 +761,7 @@ function renderAttendancePhotosGallery() {
 
   if (!hasPhotos) {
     container.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-muted); background: #F8FAFC; border-radius: 12px; border: 1.5px dashed var(--border-subtle);">
+      <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-muted); background: var(--bg-elevated); border-radius: 12px; border: 1.5px dashed var(--border-subtle);">
         No classroom photos added yet. Click <b>"➕ Add Photos"</b> above to snap or upload classroom images.
       </div>
     `;
@@ -757,6 +841,7 @@ function handleUploadClassroomPhotos(e) {
     reader.readAsDataURL(file);
   });
 
+  e.target.value = "";
   showToast(`Added ${files.length} photo(s).`, "success");
 }
 
@@ -813,12 +898,18 @@ function openVoiceAttendanceModal() {
   }
   state.recordedAudioBlob = null;
   document.getElementById("voiceRecordTimer").innerText = "00:00";
+  const fileEl = document.getElementById("fileVoiceAttendance");
+  if (fileEl) fileEl.value = "";
   openModal("modalVoiceAttendance");
 }
 
 async function handleRunVoiceAnalysis() {
   const select = document.getElementById("selectAttendanceSubject");
   const subjectId = select.value;
+
+  if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
+    await stopAudioRecording();
+  }
 
   if (!state.recordedAudioBlob) {
     showToast("Please record or select an audio sample first.", "warning");
@@ -917,7 +1008,7 @@ async function loadTeacherSubjectsList() {
     if (data.success) {
       if (data.subjects.length === 0) {
         container.innerHTML = `
-          <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: #F8FAFC; border-radius: 16px; border: 1.5px dashed var(--border-subtle);">
+          <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: var(--bg-elevated); border-radius: 16px; border: 1.5px dashed var(--border-subtle);">
             <h3>No Subjects Created Yet</h3>
             <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Create a course for students to enroll and scan attendance.</p>
             <button class="btn btn-primary" onclick="openModal('modalCreateSubject')">➕ Create First Subject</button>
@@ -940,7 +1031,7 @@ async function loadTeacherSubjectsList() {
             </div>
           </div>
           <div>
-            <button class="btn btn-tertiary btn-sm btn-block" onclick="openShareSubjectModal('${escapeHtml(sub.name)}', '${escapeHtml(sub.subject_code)}')">
+            <button class="btn btn-tertiary btn-sm btn-block" data-sub-name="${escapeHtml(sub.name)}" data-sub-code="${escapeHtml(sub.subject_code)}" onclick="openShareSubjectModal(this.dataset.subName, this.dataset.subCode)">
               🔗 Share Join Code
             </button>
           </div>
@@ -997,7 +1088,7 @@ function openShareSubjectModal(name, code) {
   document.getElementById("shareSubTitle").innerText = name;
   document.getElementById("shareSubLink").innerText = joinUrl;
   document.getElementById("shareSubCode").innerText = code;
-  document.getElementById("shareQrImage").src = getApiUrl(`/api/subject/${encodeURIComponent(code)}/qr`);
+  document.getElementById("shareQrImage").src = getApiUrl(`/api/subject/${encodeURIComponent(code)}/qr?origin=${encodeURIComponent(host)}`);
 
   openModal("modalShareSubject");
 }
@@ -1006,6 +1097,8 @@ function copyShareLink() {
   const linkText = document.getElementById("shareSubLink").innerText;
   navigator.clipboard.writeText(linkText).then(() => {
     showToast("Class link copied to clipboard!", "success");
+  }).catch(() => {
+    showToast("Could not copy automatically. Please copy the link manually.", "warning");
   });
 }
 
@@ -1013,6 +1106,8 @@ function copyShareCode() {
   const codeText = document.getElementById("shareSubCode").innerText;
   navigator.clipboard.writeText(codeText).then(() => {
     showToast("Subject code copied to clipboard!", "success");
+  }).catch(() => {
+    showToast("Could not copy automatically. Please copy the code manually.", "warning");
   });
 }
 
@@ -1137,9 +1232,9 @@ function setupEventListeners() {
   // Audio recording buttons
   const recStudentVoiceBtn = document.getElementById("btnRecStudentVoice");
   if (recStudentVoiceBtn) {
-    recStudentVoiceBtn.addEventListener("click", () => {
+    recStudentVoiceBtn.addEventListener("click", async () => {
       if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
-        stopAudioRecording();
+        await stopAudioRecording();
         showToast("Voice sample captured!", "success");
       } else {
         startAudioRecording("btnRecStudentVoice", "studentVoiceTimer");
@@ -1150,9 +1245,9 @@ function setupEventListeners() {
 
   const recTeacherVoiceBtn = document.getElementById("btnRecTeacherVoice");
   if (recTeacherVoiceBtn) {
-    recTeacherVoiceBtn.addEventListener("click", () => {
+    recTeacherVoiceBtn.addEventListener("click", async () => {
       if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
-        stopAudioRecording();
+        await stopAudioRecording();
         showToast("Classroom audio recording finished.", "success");
       } else {
         startAudioRecording("btnRecTeacherVoice", "voiceRecordTimer");
@@ -1160,72 +1255,4 @@ function setupEventListeners() {
       }
     });
   }
-}
-
-// ==============================================================================
-// BACKEND API SERVER CONFIGURATION MODAL HANDLERS
-// ==============================================================================
-function openApiConfigModal() {
-  const currentUrl = localStorage.getItem("snapclass_api_url") || "";
-  const inputEl = document.getElementById("inputApiServerUrl");
-  const displayEl = document.getElementById("currentActiveApiEndpoint");
-  const statusEl = document.getElementById("apiTestStatus");
-
-  if (inputEl) inputEl.value = currentUrl;
-  if (displayEl) {
-    displayEl.innerText = currentUrl ? currentUrl : "Same-origin (/api/...)";
-  }
-  if (statusEl) {
-    statusEl.style.display = "none";
-    statusEl.innerHTML = "";
-  }
-
-  openModal("modalApiConfig");
-}
-
-async function testApiConnection() {
-  const inputEl = document.getElementById("inputApiServerUrl");
-  const statusEl = document.getElementById("apiTestStatus");
-  if (!statusEl) return;
-
-  const targetUrl = (inputEl ? inputEl.value.trim() : "").replace(/\/+$/, "");
-  const pingEndpoint = targetUrl ? `${targetUrl}/api/health` : "/api/health";
-
-  statusEl.style.display = "block";
-  statusEl.style.background = "#EFF6FF";
-  statusEl.style.color = "#1D4ED8";
-  statusEl.innerHTML = `<span class="spinner-border"></span> Connecting to ${pingEndpoint}...`;
-
-  try {
-    const res = await fetch(pingEndpoint);
-    const data = await res.json();
-    if (data.status === "healthy") {
-      statusEl.style.background = "rgba(16, 185, 129, 0.15)";
-      statusEl.style.color = "#065F46";
-      statusEl.innerHTML = `✅ <b>Connection successful!</b> Service: ${data.service} (${data.database === "connected" ? "Supabase Connected" : "Supabase Pending"})`;
-    } else {
-      statusEl.style.background = "rgba(245, 158, 11, 0.15)";
-      statusEl.style.color = "#92400E";
-      statusEl.innerHTML = `⚠️ Server reachable, but returned: ${JSON.stringify(data)}`;
-    }
-  } catch (err) {
-    statusEl.style.background = "rgba(239, 68, 68, 0.15)";
-    statusEl.style.color = "#991B1B";
-    statusEl.innerHTML = `❌ <b>Connection failed:</b> Unable to reach ${pingEndpoint}. Please check URL and CORS settings.`;
-  }
-}
-
-function saveApiServerConfig() {
-  const inputEl = document.getElementById("inputApiServerUrl");
-  const newUrl = (inputEl ? inputEl.value.trim() : "").replace(/\/+$/, "");
-
-  if (newUrl) {
-    localStorage.setItem("snapclass_api_url", newUrl);
-    showToast(`API URL updated to: ${newUrl}`, "success");
-  } else {
-    localStorage.removeItem("snapclass_api_url");
-    showToast("Reverted to same-origin relative API routing.", "info");
-  }
-
-  closeModal("modalApiConfig");
 }

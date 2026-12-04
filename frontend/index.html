@@ -7,7 +7,7 @@
   <meta name="description" content="AI-powered smart classroom attendance management with face recognition, voice analysis, and Supabase integration." />
   
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="https://i.ibb.co/YTYGn5qV/logo.png" />
+  <link rel="icon" type="image/png" href="img/logo.png" />
 
   <!-- Google Fonts: Poppins & Inter for modern chalkboard typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
     <!-- Top Brand Header -->
     <header class="brand-header">
       <div class="brand-identity" onclick="showView('home')">
-        <img src="https://i.ibb.co/YTYGn5qV/logo.png" alt="SnapClass Logo" class="brand-logo" />
+        <img src="img/logo.png" alt="SnapClass Logo" class="brand-logo" />
         <div class="brand-text">
           <h1>SNAPCLASS</h1>
           <span>Smart Attendance with AI</span>
@@ -378,7 +378,7 @@
     <!-- Footer -->
     <footer class="app-footer">
       <span>Created by Hamid Ansari</span>
-      <img src="https://i.ibb.co/YTYGn5qV/logo.png" alt="SnapClass Logo" />
+      <img src="img/logo.png" alt="SnapClass Logo" />
     </footer>
 
   </div>
@@ -450,7 +450,7 @@
 
         <div class="form-group" style="margin-top: 1.5rem;">
           <label>Or Upload Recorded Audio File (WAV, MP3)</label>
-          <input type="file" id="fileVoiceAttendance" class="form-control" accept="audio/*" onchange="state.recordedAudioBlob = this.files[0];" />
+          <input type="file" id="fileVoiceAttendance" class="form-control" accept="audio/*" onchange="if (this.files && this.files[0]) { state.recordedAudioBlob = this.files[0]; }" />
         </div>
       </div>
       <div class="modal-footer">
@@ -573,7 +573,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: center;">
           <div>
             <label style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted);">Direct Joining Link</label>
-            <div id="shareSubLink" style="font-family: monospace; background: #F1F5F9; padding: 10px; border-radius: 8px; font-size: 0.85rem; word-break: break-all; margin: 6px 0 12px 0;"></div>
+            <div id="shareSubLink" style="font-family: monospace; background: var(--bg-input); color: var(--text-primary); padding: 10px; border-radius: 8px; font-size: 0.85rem; word-break: break-all; margin: 6px 0 12px 0; border: 1px solid var(--border-subtle);"></div>
             <button class="btn btn-tertiary btn-sm btn-block" onclick="copyShareLink()">📋 Copy Link</button>
 
             <div style="margin-top: 1.5rem;">
@@ -590,31 +590,6 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-primary" onclick="closeModal('modalShareSubject')">Close</button>
-      </div>
-    </div>
-  <!-- Modal: Backend API Server Settings -->
-  <div id="modalApiConfig" class="modal-backdrop">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>Backend API Server Configuration</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalApiConfig')">✕</button>
-      </div>
-      <div class="modal-body">
-        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
-          When deploying frontend on <b>Vercel</b> and backend on <b>Render/Railway</b>, enter your backend REST API base URL below. Leave blank for same-origin local development.
-        </p>
-        <div class="form-group">
-          <label for="inputApiServerUrl">Backend API Base URL</label>
-          <input type="url" id="inputApiServerUrl" class="form-control" placeholder="e.g. https://snapclass-backend.onrender.com" />
-          <small style="color: var(--text-light); font-size: 0.8rem; display: block; margin-top: 4px;">
-            Current active endpoint: <code id="currentActiveApiEndpoint">Same-origin (/api/...)</code>
-          </small>
-        </div>
-        <div id="apiTestStatus" style="font-size: 0.85rem; padding: 10px; border-radius: 8px; display: none; margin-top: 8px;"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-tertiary" onclick="testApiConnection()">⚡ Test Connection</button>
-        <button type="button" class="btn btn-primary" onclick="saveApiServerConfig()">Save Settings</button>
       </div>
     </div>
   </div>

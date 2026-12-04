@@ -7,7 +7,7 @@ Flask route controllers and machine learning pipelines.
 """
 from typing import List, Dict, Any, Optional
 import bcrypt
-from config.settings import supabase, SUPABASE_URL, SUPABASE_KEY
+from config.settings import supabase
 
 
 def get_supabase_client():
@@ -230,7 +230,6 @@ def get_teacher_subjects(teacher_id: int) -> List[Dict[str, Any]]:
 
         # Clean nested join structures for clean JSON response
         sub.pop("subject_students", None)
-        sub.pop("subject_student", None)
         sub.pop("attendance_logs", None)
 
     return subjects

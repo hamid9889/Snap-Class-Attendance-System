@@ -34,7 +34,7 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
 
 # Flask Server & Security Configuration
 FLASK_HOST = os.getenv("FLASK_HOST", "0.0.0.0")
-FLASK_PORT = int(os.getenv("FLASK_PORT", 5000))
+FLASK_PORT = int(os.getenv("PORT") or os.getenv("FLASK_PORT") or 5000)
 FLASK_DEBUG = os.getenv("FLASK_DEBUG", "False").lower() in ("true", "1", "yes")
 SECRET_KEY = os.getenv("SECRET_KEY", "snapclass-super-secret-key-2026")
 

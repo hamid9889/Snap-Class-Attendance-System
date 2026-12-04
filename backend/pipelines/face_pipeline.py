@@ -11,6 +11,7 @@ Key Components:
 3. Scikit-learn SVC with linear kernel.
 4. Resemblance verification threshold (0.6) for false positive elimination.
 """
+import json
 import logging
 from functools import lru_cache
 from typing import Dict, List, Tuple, Optional, Any
@@ -68,14 +69,15 @@ def get_face_embeddings(image_np: np.ndarray) -> List[np.ndarray]:
         return []
 
     try:
+        image_rgb = np.ascontiguousarray(image_np, dtype=np.uint8)
         detector, sp, facerec = load_dlib_models()
-        faces = detector(image_np, 1)
+        faces = detector(image_rgb, 1)
 
         encodings = []
         for face in faces:
-            shape = sp(image_np, face)
+            shape = sp(image_rgb, face)
             # Compute 128-d face descriptor vector
-            face_descriptor = facerec.compute_face_descriptor(image_np, shape, 1)
+            face_descriptor = facerec.compute_face_descriptor(image_rgb, shape, 1)
             encodings.append(np.array(face_descriptor, dtype=np.float64))
         return encodings
     except Exception as e:
@@ -110,20 +112,25 @@ def get_trained_model() -> Optional[Dict[str, Any]]:
 
     for student in student_db:
         embedding = student.get("face_embedding")
+        if isinstance(embedding, str):
+            try:
+                embedding = json.loads(embedding)
+            except Exception:
+                embedding = None
         student_id = student.get("student_id")
         if embedding and student_id is not None:
             X.append(np.array(embedding, dtype=np.float64))
-            y.append(student_id)
+            y.append(int(student_id))
 
     if len(X) == 0:
         return None
 
-    clf = SVC(kernel="linear", probability=True, class_weight="balanced")
-    try:
-        clf.fit(X, y)
-    except ValueError as e:
-        logger.warning(f"SVM fitting skipped or failed: {e}")
-        pass
+    clf = SVC(kernel="linear", class_weight="balanced")
+    if len(set(y)) >= 2:
+        try:
+            clf.fit(X, y)
+        except ValueError as e:
+            logger.warning(f"SVM fitting skipped or failed: {e}")
 
     _trained_model_cache = {"clf": clf, "X": X, "y": y}
     return _trained_model_cache

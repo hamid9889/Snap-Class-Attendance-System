@@ -15,16 +15,16 @@ Modular Architecture:
 import os
 import io
 import base64
+from urllib.parse import quote
 from datetime import datetime
 from pathlib import Path
 from flask import Flask, request, jsonify, send_from_directory, Response
-from PIL import Image
+from PIL import Image, ImageOps
 import numpy as np
 import segno
 
 # Configuration
 from config.settings import (
-    FLASK_HOST,
     FLASK_PORT,
     FLASK_DEBUG,
     SECRET_KEY,
@@ -141,33 +141,6 @@ def serve_js(filename):
     return send_from_directory(str(js_dir), filename, mimetype="application/javascript")
 
 
-@app.route("/style.css")
-def serve_legacy_style():
-    """Legacy backward-compatibility route for /style.css."""
-    css_dir = FRONTEND_DIR / "css"
-    if (css_dir / "style.css").is_file():
-        return send_from_directory(str(css_dir), "style.css", mimetype="text/css")
-    return send_from_directory(str(FRONTEND_DIR), "style.css", mimetype="text/css")
-
-
-@app.route("/app.js")
-def serve_legacy_app_js():
-    """Legacy backward-compatibility route for /app.js."""
-    js_dir = FRONTEND_DIR / "js"
-    if (js_dir / "app.js").is_file():
-        return send_from_directory(str(js_dir), "app.js", mimetype="application/javascript")
-    return send_from_directory(str(FRONTEND_DIR), "app.js", mimetype="application/javascript")
-
-
-@app.route("/charts.js")
-def serve_legacy_charts_js():
-    """Legacy backward-compatibility route for /charts.js."""
-    js_dir = FRONTEND_DIR / "js"
-    if (js_dir / "charts.js").is_file():
-        return send_from_directory(str(js_dir), "charts.js", mimetype="application/javascript")
-    return send_from_directory(str(FRONTEND_DIR), "charts.js", mimetype="application/javascript")
-
-
 @app.route("/img/<path:filename>")
 def serve_img(filename):
     """Serves static image assets."""
@@ -192,7 +165,7 @@ def _parse_image_from_request(req, field_name="image"):
     """
     if field_name in req.files:
         file_obj = req.files[field_name]
-        return Image.open(file_obj.stream).convert("RGB")
+        return ImageOps.exif_transpose(Image.open(file_obj.stream)).convert("RGB")
 
     data = req.get_json(silent=True) or {}
     img_b64 = data.get(field_name) or req.form.get(field_name)
@@ -200,7 +173,7 @@ def _parse_image_from_request(req, field_name="image"):
         if "," in img_b64:
             img_b64 = img_b64.split(",", 1)[1]
         decoded = base64.b64decode(img_b64)
-        return Image.open(io.BytesIO(decoded)).convert("RGB")
+        return ImageOps.exif_transpose(Image.open(io.BytesIO(decoded))).convert("RGB")
     return None
 
 
@@ -259,10 +232,10 @@ def api_teacher_register():
 
     if not username or not name or not password:
         return jsonify({"success": False, "error": "All fields are required"}), 400
-    if check_teacher_exists(username):
-        return jsonify({"success": False, "error": "Username already taken"}), 409
     if password != confirm_password:
         return jsonify({"success": False, "error": "Passwords do not match"}), 400
+    if check_teacher_exists(username):
+        return jsonify({"success": False, "error": "Username already taken"}), 409
 
     try:
         create_teacher(username, password, name)
@@ -550,8 +523,8 @@ def api_subject_qr(subject_code):
     """
     Generates a high-resolution PNG QR code for one-click course enrollment.
     """
-    host = request.host_url.rstrip("/")
-    join_url = f"{host}/?join-code={subject_code}"
+    host = (request.args.get("origin") or os.getenv("FRONTEND_URL") or request.host_url).rstrip("/")
+    join_url = f"{host}/?join-code={quote(subject_code, safe='')}"
 
     qr = segno.make(join_url)
     out = io.BytesIO()
@@ -578,7 +551,10 @@ def api_attendance_face_scan():
     if not subject_id:
         return jsonify({"success": False, "error": "Subject ID is required"}), 400
 
-    subject_id = int(subject_id)
+    try:
+        subject_id = int(subject_id)
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "Invalid Subject ID"}), 400
 
     # Collect images from multipart file stream or JSON base64 list
     images = []
@@ -586,7 +562,7 @@ def api_attendance_face_scan():
         files = request.files.getlist("images")
         for f in files:
             try:
-                images.append(Image.open(f.stream).convert("RGB"))
+                images.append(ImageOps.exif_transpose(Image.open(f.stream)).convert("RGB"))
             except Exception as e:
                 print(f"[Photo Parse Error]: {e}")
     else:
@@ -597,7 +573,7 @@ def api_attendance_face_scan():
                 if "," in item:
                     item = item.split(",", 1)[1]
                 decoded = base64.b64decode(item)
-                images.append(Image.open(io.BytesIO(decoded)).convert("RGB"))
+                images.append(ImageOps.exif_transpose(Image.open(io.BytesIO(decoded))).convert("RGB"))
             except Exception as e:
                 print(f"[Base64 Image Parse Error]: {e}")
 
@@ -672,7 +648,10 @@ def api_attendance_voice_scan():
     if not subject_id:
         return jsonify({"success": False, "error": "Subject ID is required"}), 400
 
-    subject_id = int(subject_id)
+    try:
+        subject_id = int(subject_id)
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "Invalid Subject ID"}), 400
     audio_bytes = _parse_audio_from_request(request, "audio")
 
     if not audio_bytes:
@@ -833,7 +812,7 @@ def api_teacher_analytics(teacher_id):
         timeline_map = {}
 
         for r in records:
-            sid = r.get("subjects", {}).get("subject_id")
+            sid = (r.get("subjects") or {}).get("subject_id")
             is_pres = bool(r.get("is_present"))
 
             if sid in sub_stats:
@@ -906,6 +885,6 @@ def create_app():
 if __name__ == "__main__":
     print("=" * 60)
     print("  SNAPCLASS ATTENDANCE SYSTEM - BACKEND SERVER")
-    print(f"  Access UI at: http://{FLASK_HOST}:{FLASK_PORT}")
+    print(f"  Access UI at: http://localhost:{FLASK_PORT}")
     print("=" * 60)
-    app.run(host=FLASK_HOST, port=FLASK_PORT, debug=FLASK_DEBUG)
+    app.run(host="127.0.0.1", port=FLASK_PORT, debug=FLASK_DEBUG)
